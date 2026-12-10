@@ -1,0 +1,352 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DocVerify AI - document verification</title>
+<style>
+  :root {
+    --ground: #0d0d0f;
+    --panel: #141417;
+    --line: #26262b;
+    --ink: #f4f4f2;
+    --muted: #9a9a96;
+    --accent: #f2e04c;
+    --ok: #6fd08c;
+    --warn: #f0a35e;
+    --bad: #ef6f6f;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--ground);
+    color: var(--ink);
+    font: 15px/1.55 ui-sans-serif, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+    padding: 32px 20px 64px;
+  }
+  .wrap { max-width: 1040px; margin: 0 auto; }
+  header { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-bottom: 6px; }
+  h1 { font-size: 30px; margin: 0; letter-spacing: -0.02em; }
+  h1 em { font-family: Georgia, "Times New Roman", serif; color: var(--accent); }
+  .pill {
+    font-size: 11.5px; text-transform: uppercase; letter-spacing: 0.08em;
+    border: 1px solid var(--accent); color: var(--accent);
+    border-radius: 999px; padding: 4px 11px; white-space: nowrap;
+  }
+  .lede { color: var(--muted); margin: 0 0 26px; max-width: 62ch; }
+  .grid { display: grid; gap: 18px; grid-template-columns: 1fr; align-items: start; }
+  .card {
+    background: var(--panel); border: 1px solid var(--line);
+    border-radius: 16px; padding: 20px;
+  }
+  form { max-width: 640px; }
+  .card h2 { font-size: 13px; text-transform: uppercase; letter-spacing: 0.1em; color: var(--muted); margin: 0 0 14px; font-weight: 600; }
+  label { display: block; font-size: 13px; color: var(--muted); margin: 14px 0 6px; }
+  input[type=file] {
+    width: 100%; max-width: 100%; padding: 13px; border: 1px dashed var(--line);
+    border-radius: 12px; background: #0f0f11; color: var(--ink); font-size: 14px;
+  }
+  textarea {
+    width: 100%; max-width: 100%; min-height: 84px; padding: 11px; border-radius: 12px;
+    border: 1px solid var(--line); background: #0f0f11; color: var(--ink);
+    font: 13px/1.5 ui-monospace, Consolas, monospace; resize: vertical;
+  }
+  button {
+    margin-top: 16px; border: 0; border-radius: 999px; padding: 12px 22px;
+    background: var(--accent); color: #14140c; font-weight: 650; font-size: 15px; cursor: pointer;
+  }
+  button:disabled { opacity: 0.55; cursor: progress; }
+  button.ghost { background: transparent; border: 1px solid var(--line); color: var(--ink); font-weight: 500; margin-top: 0; padding: 7px 15px; font-size: 13px; }
+  .status { margin-top: 14px; font-size: 13px; color: var(--muted); min-height: 20px; }
+  .status.error { color: var(--bad); }
+  .overall { display: flex; align-items: center; gap: 10px; margin-bottom: 6px; flex-wrap: wrap; }
+  .overall strong { font-size: 17px; letter-spacing: -0.01em; }
+  .overall span.meta { color: var(--muted); font-size: 12.5px; }
+  table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+  th { text-align: left; color: var(--muted); font-weight: 600; font-size: 11.5px; text-transform: uppercase; letter-spacing: 0.07em; padding: 8px 8px; border-bottom: 1px solid var(--line); }
+  td { padding: 10px 8px; border-bottom: 1px solid #1d1d21; vertical-align: top; overflow-wrap: break-word; }
+  td.reason { color: var(--muted); font-size: 12.5px; }
+  @media (min-width: 721px) {
+    table.result { table-layout: fixed; }
+    table.result th:nth-child(1) { width: 19%; }
+    table.result th:nth-child(2) { width: 28%; }
+    table.result th:nth-child(3) { width: 15%; }
+    table.result th:nth-child(4) { width: 38%; }
+    table.history th:nth-child(1) { width: 21%; }
+    table.history th:nth-child(2) { width: 25%; }
+  }
+  @media (max-width: 720px) {
+    table.stack thead { display: none; }
+    table.stack tr { display: block; padding: 12px 0; border-bottom: 1px solid #1d1d21; }
+    table.stack tr:last-child { border-bottom: 0; }
+    table.stack td { display: block; border: 0; padding: 3px 0; }
+    table.stack td::before {
+      content: attr(data-label); display: inline-block; min-width: 76px;
+      color: var(--muted); font-size: 10.5px; letter-spacing: 0.07em; text-transform: uppercase;
+    }
+    table.stack td.primary { font-weight: 600; font-size: 15px; }
+    table.stack td.primary::before { content: none; }
+    table.stack td.reason::before { display: block; margin-bottom: 2px; }
+  }
+  .tag { font-size: 10.5px; letter-spacing: 0.06em; text-transform: uppercase; padding: 2px 8px; border-radius: 999px; border: 1px solid; white-space: nowrap; }
+  .tag.VERIFIED { color: var(--ok); border-color: var(--ok); }
+  .tag.MISMATCH { color: var(--bad); border-color: var(--bad); }
+  .tag.MISSING { color: var(--warn); border-color: var(--warn); }
+  .tag.NEEDS_REVIEW { color: var(--warn); border-color: var(--warn); }
+  .conf { color: var(--muted); font-size: 11px; margin-top: 3px; }
+  .history { margin-top: 18px; }
+  .history h2 { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  .empty { color: var(--muted); font-size: 13.5px; }
+  details { margin-top: 18px; }
+  summary { cursor: pointer; color: var(--muted); font-size: 13px; }
+  details ul { margin: 12px 0 0; padding-left: 18px; color: var(--muted); font-size: 13px; }
+  details li { margin-bottom: 5px; }
+  code { font-family: ui-monospace, Consolas, monospace; color: var(--accent); font-size: 12.5px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Doc<em>Verify</em> AI</h1>
+    <span class="pill" id="provider-pill">...</span>
+  </header>
+  <p class="lede">Upload a document and every field is checked against its rule. With no API key the rule engine answers; with a key a language model judges each field and explains itself.</p>
+
+  <div class="grid">
+    <section class="card">
+      <h2>Verify a document</h2>
+      <form id="verify-form">
+        <label for="file">Document (.txt, .csv, .md or .pdf)</label>
+        <input type="file" id="file" name="file" accept=".txt,.csv,.md,.pdf" required>
+        <label for="record">Expected record (optional JSON, the values the system already holds)</label>
+        <textarea id="record" placeholder='{"email": "sumanthvarap18@gmail.com"}'></textarea>
+        <button type="submit" id="submit">Verify</button>
+        <div class="status" id="status"></div>
+      </form>
+      <details>
+        <summary>Rules applied to every document</summary>
+        <ul id="rules"></ul>
+      </details>
+    </section>
+
+    <section class="card">
+      <h2>Result</h2>
+      <div id="result"><p class="empty">No document checked yet in this tab.</p></div>
+    </section>
+  </div>
+
+  <section class="card history">
+    <h2>History <button class="ghost" id="refresh" type="button">Refresh</button></h2>
+    <div id="history"><p class="empty">Nothing stored yet.</p></div>
+  </section>
+</div>
+
+<script>
+const statusEl = document.getElementById('status');
+const resultEl = document.getElementById('result');
+const historyEl = document.getElementById('history');
+const submitEl = document.getElementById('submit');
+const pillEl = document.getElementById('provider-pill');
+let openedOnce = false;
+
+function tag(value) {
+  const span = document.createElement('span');
+  span.className = 'tag ' + value;
+  span.textContent = value;
+  return span;
+}
+
+function cell(label, textValue, className) {
+  const td = document.createElement('td');
+  if (label) { td.dataset.label = label; }
+  if (className) { td.className = className; }
+  td.textContent = textValue === null || textValue === undefined || textValue === '' ? '-' : String(textValue);
+  return td;
+}
+
+function showStatus(message, isError) {
+  statusEl.textContent = message || '';
+  statusEl.className = 'status' + (isError ? ' error' : '');
+}
+
+function renderResult(data) {
+  resultEl.replaceChildren();
+
+  const head = document.createElement('div');
+  head.className = 'overall';
+  const title = document.createElement('strong');
+  title.textContent = data.overallStatus === 'VERIFIED' ? 'Everything checks out' : 'Needs a human look';
+  head.append(title, tag(data.overallStatus));
+  const meta = document.createElement('span');
+  meta.className = 'meta';
+  meta.textContent = data.filename + ' - ' + data.provider + ' - ' + data.latencyMs + ' ms';
+  head.append(meta);
+  resultEl.append(head);
+
+  const table = document.createElement('table');
+  table.className = 'result stack';
+  const thead = document.createElement('thead');
+  const headRow = document.createElement('tr');
+  for (const label of ['Field', 'Value', 'Status', 'Why']) {
+    const th = document.createElement('th');
+    th.textContent = label;
+    headRow.append(th);
+  }
+  thead.append(headRow);
+  table.append(thead);
+
+  const tbody = document.createElement('tbody');
+  for (const field of data.fields) {
+    const tr = document.createElement('tr');
+
+    const name = cell(null, field.field, 'primary');
+    tr.append(name);
+
+    const value = cell('Value', field.extractedValue);
+    if (field.expectedValue && field.expectedValue !== field.extractedValue) {
+      const expected = document.createElement('div');
+      expected.style.color = '#9a9a96';
+      expected.style.fontSize = '12px';
+      expected.textContent = 'expected: ' + field.expectedValue;
+      value.append(expected);
+    }
+    tr.append(value);
+
+    const status = document.createElement('td');
+    status.dataset.label = 'Status';
+    status.append(tag(field.status));
+    const confidence = document.createElement('div');
+    confidence.className = 'conf';
+    confidence.textContent = 'confidence ' + Number(field.confidence).toFixed(2);
+    status.append(confidence);
+    tr.append(status);
+
+    tr.append(cell('Why', field.reason, 'reason'));
+    tbody.append(tr);
+  }
+  table.append(tbody);
+  resultEl.append(table);
+}
+
+async function loadInfo() {
+  try {
+    const response = await fetch('/api/info');
+    const info = await response.json();
+    pillEl.textContent = info.provider === 'mock' ? 'mock mode, no key' : info.provider;
+  } catch (error) {
+    pillEl.textContent = 'offline';
+  }
+}
+
+async function loadRules() {
+  try {
+    const response = await fetch('/api/rules');
+    const rules = await response.json();
+    const list = document.getElementById('rules');
+    list.replaceChildren();
+    for (const rule of rules) {
+      const li = document.createElement('li');
+      const name = document.createElement('code');
+      name.textContent = rule.field;
+      li.append(name, ' ' + (rule.required ? '(required) ' : '(optional) ') + rule.ruleText);
+      list.append(li);
+    }
+  } catch (error) {
+    showStatus('Could not load the rule list: ' + error.message, true);
+  }
+}
+
+async function loadHistory() {
+  try {
+    const response = await fetch('/api/documents');
+    const rows = await response.json();
+    historyEl.replaceChildren();
+    if (!rows.length) {
+      const empty = document.createElement('p');
+      empty.className = 'empty';
+      empty.textContent = 'Nothing stored yet.';
+      historyEl.append(empty);
+      return;
+    }
+    const table = document.createElement('table');
+    table.className = 'history stack';
+    const thead = document.createElement('thead');
+    const headRow = document.createElement('tr');
+    for (const label of ['When', 'File', 'Status', 'Fields', 'Flagged', 'Provider']) {
+      const th = document.createElement('th');
+      th.textContent = label;
+      headRow.append(th);
+    }
+    thead.append(headRow);
+    table.append(thead);
+
+    const tbody = document.createElement('tbody');
+    for (const row of rows) {
+      const tr = document.createElement('tr');
+      tr.append(cell('When', new Date(row.createdAt).toLocaleString()));
+      tr.append(cell(null, row.filename, 'primary'));
+      const status = document.createElement('td');
+      status.dataset.label = 'Status';
+      status.append(tag(row.overallStatus));
+      tr.append(status);
+      tr.append(cell('Fields', row.fieldCount));
+      tr.append(cell('Flagged', row.flaggedCount));
+      tr.append(cell('Provider', row.provider));
+      tbody.append(tr);
+    }
+    table.append(tbody);
+    historyEl.append(table);
+
+    if (!openedOnce) {
+      openedOnce = true;
+      const latest = await fetch('/api/documents/' + rows[0].id);
+      if (latest.ok) {
+        renderResult(await latest.json());
+      }
+    }
+  } catch (error) {
+    showStatus('Could not load history: ' + error.message, true);
+  }
+}
+
+document.getElementById('verify-form').addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const fileInput = document.getElementById('file');
+  if (!fileInput.files.length) {
+    showStatus('Choose a file first.', true);
+    return;
+  }
+  const body = new FormData();
+  body.append('file', fileInput.files[0]);
+  const record = document.getElementById('record').value.trim();
+  if (record) {
+    body.append('record', record);
+  }
+
+  submitEl.disabled = true;
+  showStatus('Verifying...', false);
+  try {
+    const response = await fetch('/api/documents', { method: 'POST', body });
+    const payload = await response.json();
+    if (!response.ok) {
+      showStatus(payload.detail || payload.title || ('Request failed with ' + response.status), true);
+      return;
+    }
+    showStatus('Checked ' + payload.fields.length + ' fields in ' + payload.latencyMs + ' ms.', false);
+    renderResult(payload);
+    loadHistory();
+  } catch (error) {
+    showStatus('Request failed: ' + error.message, true);
+  } finally {
+    submitEl.disabled = false;
+  }
+});
+
+document.getElementById('refresh').addEventListener('click', loadHistory);
+
+loadInfo();
+loadRules();
+loadHistory();
+</script>
+</body>
+</html>

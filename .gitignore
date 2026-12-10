@@ -1,0 +1,27 @@
+target/
+data/
+*.log
+.idea/
+*.iml
+.vscode/
+.DS_Store
+
+# Build and run output
+*.class
+hs_err_pid*
+replay_pid*
+.mvn/wrapper/maven-wrapper.jar.tmp
+
+# Local database
+*.mv.db
+*.trace.db
+
+# IDE
+.settings/
+.project
+.classpath
+.factorypath
+*.iml
+
+# Local environment
+.env

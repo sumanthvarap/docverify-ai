@@ -1,0 +1,34 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: docverify-ai
+  servlet:
+    multipart:
+      max-file-size: 5MB
+      max-request-size: 6MB
+  datasource:
+    url: jdbc:h2:file:./data/docverify
+    username: sa
+    password: ""
+  jpa:
+    hibernate:
+      ddl-auto: update
+    open-in-view: false
+
+docverify:
+  llm:
+    # mock | gemini | openai
+    # mock needs no key and answers from the rule engine, so the app runs as soon as it starts.
+    provider: ${DOCVERIFY_LLM_PROVIDER:mock}
+    api-key: ${DOCVERIFY_API_KEY:}
+    # blank = provider default (gemini-2.0-flash / gpt-4o-mini)
+    model: ${DOCVERIFY_MODEL:}
+    # blank = provider default endpoint
+    base-url: ${DOCVERIFY_BASE_URL:}
+    timeout-seconds: ${DOCVERIFY_TIMEOUT_SECONDS:30}
+
+logging:
+  level:
+    com.sumanth.docverify: INFO
